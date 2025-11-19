@@ -1,0 +1,91 @@
+name: lamprepl
+
+services:
+  php:
+    build: ./php
+    container_name: php-apache
+    ports:
+      - "9022:80"
+    depends_on:
+      mysql-main:
+        condition: service_healthy
+      mysql-repl:
+        condition: service_healthy
+    volumes:
+      - ./php/index.php:/var/www/html/index.php:ro
+    healthcheck:
+      test: ["CMD", "php", "-r", "file_get_contents('http://localhost/');"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: 
+      - lampnet
+
+  mysql-main:
+    image: mysql:8.0
+    container_name: mysql-main
+    environment:
+       MYSQL_ROOT_PASSWORD: root_pass
+    command:
+      - mysqld
+      - --default-authentication-plugin=mysql_native_password
+      - --server-id=1
+      - --log-bin=binlog
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --binlog-format=ROW
+    volumes:
+      - ./mysql-main/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - lampnet
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mysql-repl:
+    build: ./mysql-replica
+    container_name: mysql-replica
+    restart: unless-stopped
+    environment:
+       MYSQL_ROOT_PASSWORD: root_pass
+    command:
+      - mysqld
+      - --default-authentication-plugin=mysql_native_password
+      - --server-id=2
+      - --log-bin=binlog
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --binlog-format=ROW
+    depends_on:
+      mysql-main:
+        condition: service_healthy
+    networks:
+      - lampnet
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+  nagios:
+    build: ./nagios
+    container_name: nagios
+    ports:
+      - "8080:80"
+    depends_on:
+      mysql-main:
+        condition: service_healthy
+      mysql-repl:
+        condition: service_healthy
+      php:
+        condition: service_healthy
+    networks:
+      - lampnet
+
+networks:
+  lampnet:
+    driver: bridge

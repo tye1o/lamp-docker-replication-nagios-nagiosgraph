@@ -10,9 +10,9 @@ CREATE USER IF NOT EXISTS 'nagios'@'%' IDENTIFIED BY 'nagiospass';
 GRANT REPLICATION CLIENT ON *.* TO 'nagios'@'%';
 
 -- демо-база
-CREATE DATABASE IF NOT EXISTS demo;
+CREATE DATABASE IF NOT EXISTS bank_app;
 
 -- права на демо-базу
-GRANT SELECT ON demo.* TO 'nagios'@'%';  
-GRANT ALL PRIVILEGES ON demo.* TO 'app'@'%';
+GRANT SELECT ON bank_app.* TO 'nagios'@'%';  
+GRANT ALL PRIVILEGES ON bank_app.* TO 'app'@'%';
 FLUSH PRIVILEGES;

@@ -6,6 +6,7 @@ services:
     container_name: php-apache
     ports:
       - "9022:80"
+      - "4443:443"
     depends_on:
       mysql-main:
         condition: service_healthy
@@ -13,6 +14,7 @@ services:
         condition: service_healthy
     volumes:
       - ./php/index.php:/var/www/html/index.php:ro
+      - ./php/config.php:/var/www/html/config.php:ro
     healthcheck:
       test: ["CMD", "php", "-r", "file_get_contents('http://localhost/');"]
       interval: 10s
@@ -35,7 +37,9 @@ services:
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
       - --binlog-format=ROW
+      - --event-scheduler=ON
     volumes:
+      - mysql-main-data:/var/lib/mysql
       - ./mysql-main/init:/docker-entrypoint-initdb.d:ro
     networks:
       - lampnet
@@ -59,6 +63,8 @@ services:
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
       - --binlog-format=ROW
+    volumes:
+      - mysql-replica-data:/var/lib/mysql
     depends_on:
       mysql-main:
         condition: service_healthy
@@ -89,3 +95,26 @@ services:
 networks:
   lampnet:
     driver: bridge
+
+volumes:
+  mysql-main-data:
+  mysql-replica-data:
+
+
+#SHOW REPLICA STATUS\G
+#STOP REPLICA SQL_THREAD;
+#CHANGE REPLICATION SOURCE TO SOURCE_DELAY = 30;
+#START REPLICA SQL_THREAD;
+#SHOW REPLICA STATUS\G
+
+
+#SELECT 
+#    PARTITION_NAME, 
+#    TABLE_ROWS, 
+#    PARTITION_EXPRESSION, 
+#    PARTITION_DESCRIPTION 
+#FROM INFORMATION_SCHEMA.PARTITIONS 
+#WHERE TABLE_NAME = 'transactions' 
+#AND TABLE_SCHEMA = 'bank_app';
+
+# SELECT * FROM transactions PARTITION (pmax);
